@@ -9,8 +9,8 @@ ai_workflow:
       # Accepted revision (accepted_sha) and the tag it carries (accepted_tag), see docs/workflow/acceptance.md.
       # Renovate moves both lines in one pull request: keep them adjacent, with nothing between them.
       # Codex pins the SHA natively (--ref); Claude Code cannot pin a SHA, so it is verified (pin_mode: verify).
-      accepted_sha: 69eaec0368fa19d35f43c36a6551541922717110
-      accepted_tag: ai-workflow-v0.1.4
+      accepted_sha: ae340ed013110627aad36423ad1003a8549ab62c
+      accepted_tag: ai-workflow-v0.1.5
       pin_mode: verify
     official:
       name: claude-plugins-official
