@@ -37,6 +37,15 @@ is loaded into an in-pod `ssh-agent` by the Coder template; this repository hold
 line, `ssh-ed25519 AAAA…`) in `remote_workspace.signing_key`. If it is emptied the owner's own key stays, which cannot sign inside
 the workspace, so commits fail loudly instead of being signed by the wrong key.
 
+The key must be registered as a *signing key* on the owner's GitHub account, and no other account or workspace may use it. Until
+2026-12-14 it was registered on another account, so GitHub marked every commit from the workspace as Unverified (`unknown_key`)
+while local checks passed. Check a pushed commit: `gh api repos/<owner>/<repo>/commits/<sha> -q .commit.verification.reason` must
+print `valid`.
+
+To replace it: register the new public key, merge it into the data file, put the new private key in the workspace's Bitwarden
+project (`SSH_SIGNING_KEY`), run `chezmoi apply ~/.gitconfig` in the workspace and restart it. Between the last steps git names a
+key that the agent does not hold, so signed commits fail until the restart.
+
 **Repositories.** The list is public data (`owner/name`). The script uses `gh repo clone` (it authenticates with `GITHUB_TOKEN` for
 private repositories) and falls back to `git clone` over HTTPS. A directory that already exists is never touched, and a failed
 clone is reported on stderr without stopping the apply. The script re-runs when the list changes.
