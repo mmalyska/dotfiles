@@ -6,13 +6,13 @@ workspace_inventory:
   # tests/ai/test_workspace_agents.sh fails, when a cloned repository has no entry, so the list cannot drift.
   cloned:
     home-ops:
-      purpose: "Homelab GitOps: the Kubernetes cluster (Talos nodes, ArgoCD apps, Helm charts), Terraform, the docs site, and the Coder template and RBAC of this workspace."
+      purpose: "Homelab GitOps: the Kubernetes cluster (Talos nodes, ArgoCD apps, Helm charts), Terraform, the docs site, and this workspace itself (pod, volumes, RBAC)."
       instructions: "AGENTS.md (its Claude Code section has the Claude-specific notes); skills in .agents/skills; plans in .plans/ and TODO items in .plans/TODO.md."
       notes: "Changes go through PRs. Merging deploys through ArgoCD, so a PR states its impact. The cluster is not changed with kubectl by hand."
     containers:
       purpose: "Builds and publishes container images to ghcr.io/mmalyska/*, including dev-workstation, the image of this pod. A fork of onedr0p/containers."
       instructions: "AGENTS.md. The dev-workstation tests (apps/dev-workstation/ci/goss.yaml) pin what the image may contain: no sudo and no compiler."
-      notes: "Image changes need a PR here; a running workspace gets a new image only after a template update (owner consent)."
+      notes: "Image changes need a PR here; a running workspace gets a new image when the owner merges its Renovate PR in home-ops, which restarts it."
     claude-plugins:
       purpose: "Personal plugin marketplace for Claude Code and Codex: agents, commands, rules and skills. The git-workflows plugin supplies the worktree guard hook."
       instructions: "No AGENTS.md or CLAUDE.md: see README.md. Hook tests: plugins/git-workflows/hooks/test-guard.sh; Python tests: tests/."

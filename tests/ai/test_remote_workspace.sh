@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Remote workspace (Coder on Kubernetes), docs/remote-workspace.md: the flag, the signing key, the repository clones and
+# Remote workspace (Kubernetes pod), docs/remote-workspace.md: the flag, the signing key, the repository clones and
 # the non-interactive init. With the flag unset nothing may change: gitconfig is byte-identical to the golden files taken
 # before the feature, and the clone script renders to nothing. No network: git and gh are stubs.
 . "$(dirname "$0")/lib.sh"
