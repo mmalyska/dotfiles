@@ -46,7 +46,7 @@ configured_ref() {
 # Returns non-zero when the marketplace is unusable, so the plugins that depend on it are not attempted.
 ensure_marketplace() {
     local before=$AI_FAILS ref
-    if codex_ids marketplace | grep -qxF "$OWN_NAME"; then
+    if grep -qxF "$OWN_NAME" < <(codex_ids marketplace); then
         ai_log INFO "marketplace $OWN_NAME already configured"
         ref=$(configured_ref "$OWN_NAME")
         if [ "$ref" != "$AI_ACCEPTED_SHA" ]; then
@@ -63,7 +63,7 @@ install_missing() {
     local p have
     have=$(codex_ids list)
     for p in "$@"; do
-        if printf '%s\n' "$have" | grep -qxF "$p@$OWN_NAME"; then
+        if grep -qxF "$p@$OWN_NAME" <<<"$have"; then
             ai_log INFO "$p@$OWN_NAME already installed"
         else
             ai_soft "plugin add $p@$OWN_NAME" -- codex plugin add "$p@$OWN_NAME"

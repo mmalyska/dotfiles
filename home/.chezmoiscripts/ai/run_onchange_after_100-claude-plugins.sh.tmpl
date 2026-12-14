@@ -85,7 +85,7 @@ claude_ids() {
 # Returns non-zero when the marketplace is unusable, so the plugins that depend on it are not attempted.
 ensure_marketplace() {
     local before=$AI_FAILS
-    if claude_ids marketplace | grep -qxF "$1"; then
+    if grep -qxF "$1" < <(claude_ids marketplace); then
         ai_log INFO "marketplace $1 already configured"
     else
         ai_soft "marketplace add $2" -- claude plugin marketplace add "$2"
@@ -102,7 +102,7 @@ install_missing() {
     shift
     have=$(claude_ids list)
     for p in "$@"; do
-        if printf '%s\n' "$have" | grep -qxF "$p@$m"; then
+        if grep -qxF "$p@$m" <<<"$have"; then
             ai_log INFO "$p@$m already installed"
         else
             ai_soft "install $p@$m" -- claude plugin install "$p@$m"
