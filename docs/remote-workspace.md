@@ -1,13 +1,13 @@
-# Remote workspace (Coder on Kubernetes)
+# Remote workspace (Kubernetes pod)
 
-A remote workspace is a long-lived pod that runs the `dev-workstation` image, started from a Coder template. The pod has no TTY
+A remote workspace is a long-lived pod that runs the `dev-workstation` image and is reached over SSH. `mmalyska/home-ops` defines it. The pod has no TTY
 during bootstrap, so `chezmoi init` must not prompt, and a few settings differ from a laptop or a local devcontainer. Everything
 here applies only when the workspace flag is set; every other host renders exactly what it rendered before.
 
 ## The flag
 
-`home/.chezmoi.toml.tmpl` sets `is_remote_workspace = true` at `chezmoi init` when `CODER=true` (the Coder agent sets it) or
-`REMOTE_WORKSPACE` is non-empty (manual override). It is computed on every init and never prompted.
+`home/.chezmoi.toml.tmpl` sets `is_remote_workspace = true` at `chezmoi init` when `REMOTE_WORKSPACE` is non-empty (the
+pod sets it) or `CODER=true` (a Coder agent sets it; the workspace no longer runs on Coder). It is computed on every init and never prompted.
 
 ## Non-interactive init
 
@@ -25,7 +25,7 @@ prompt text, for example `--promptString "Email address for git=you@example.org"
 | Where | With the flag unset | With the flag set |
 | ----- | ------------------- | ----------------- |
 | `home/dot_gitconfig.tmpl`, `user.signingkey` | the owner's own public key | `remote_workspace.signing_key` from `home/.chezmoidata/remote-workspace.yaml`, when it is not empty; otherwise unchanged |
-| `home/dot_gitconfig.tmpl`, `[credential "https://github.com"]` | not set | `gh auth git-credential` is the helper, so `git push` over HTTPS uses `GITHUB_TOKEN` from the environment (the template exports it from BWS). Nothing is written to disk; the empty `helper =` line first drops any inherited helper |
+| `home/dot_gitconfig.tmpl`, `[credential "https://github.com"]` | not set | `gh auth git-credential` is the helper, so `git push` over HTTPS uses `GITHUB_TOKEN` from the environment (the startup script exports it from BWS). Nothing is written to disk; the empty `helper =` line first drops any inherited helper |
 | `home/.chezmoiscripts/workspace/run_onchange_after_200-clone-repos.sh.tmpl` | renders to nothing, so chezmoi skips it | clones every repository in `remote_workspace.repositories` that is missing, to `/workspaces/<name>` |
 | `home/.chezmoiscripts/workspace/run_onchange_after_210-workspace-agents-md.sh.tmpl` | renders to nothing, so chezmoi skips it | writes `/workspaces/AGENTS.md` from `home/.chezmoitemplates/workspace-agents.md` and `home/.chezmoidata/workspace-inventory.yaml` (see "Workspace AGENTS.md") |
 | `home/AGENTS.md` (`~/AGENTS.md`) | not managed | the one real copy of the global agent instructions for any directory: all work goes in `/workspaces`, read `/workspaces/AGENTS.md` first |
@@ -33,7 +33,7 @@ prompt text, for example `--promptString "Email address for git=you@example.org"
 | `home/dot_claude/CLAUDE.md.tmpl` (`~/.claude/CLAUDE.md`) | not managed | one line importing `~/AGENTS.md`, so Claude Code gets the same text in any directory (its always-loaded user file is `CLAUDE.md`) |
 
 **Signing key.** The workspace has its own dedicated SSH signing key (public half already in the data file). Its private half is in the workspace's Bitwarden project and
-is loaded into an in-pod `ssh-agent` by the Coder template; this repository holds only the public half. Put the public key (one
+is loaded into an in-pod `ssh-agent` by the startup script of the pod; this repository holds only the public half. Put the public key (one
 line, `ssh-ed25519 AAAA…`) in `remote_workspace.signing_key`. If it is emptied the owner's own key stays, which cannot sign inside
 the workspace, so commits fail loudly instead of being signed by the wrong key.
 

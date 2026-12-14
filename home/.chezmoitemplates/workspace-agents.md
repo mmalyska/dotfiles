@@ -5,19 +5,19 @@ This file describes the machine and the workspace layout so that agents do not h
 
 ## Environment
 
-- A **Kubernetes pod**, not a laptop or a VM: a Coder workspace (`CODER` and `CODER_WORKSPACE_NAME` are set in the environment).
-- The pod and its Coder template are managed from `mmalyska/home-ops` (GitOps: the template is in `cluster/apps/ai/coder/workspace-template-dev-workspace`, this workspace's RBAC in `cluster/apps/system/dev-workspace`). Changes to the pod itself (template, resources, mounts, RBAC) are made there, not on this machine. A template change reaches the pod only after `coder templates push dev-workspace` and `coder update <owner>/<workspace>`, which restarts the pod and ends running sessions. Both need the owner's consent.
-- The image is `dev-workstation`, built from `mmalyska/containers` (`apps/dev-workstation`; its `mise.toml` lists every tool, apt only provides the OS). The pod keeps the image digest it started with, so a newer image reaches it only after a template update.
+- A **Kubernetes pod**, not a laptop or a VM, reached over SSH. sshd is its main process. `REMOTE_WORKSPACE=1` is set in the environment.
+- The pod is managed from `mmalyska/home-ops` (GitOps): the workspace entry, volumes and RBAC in `cluster/apps/system/dev-workspace`, the pod template and startup script in `charts/workspace`. Changes to the pod itself (image, resources, mounts, settings, RBAC) are made there, not on this machine. **Merging a change to the pod restarts it and ends every running session**, this one included: say so in the PR, and leave the merge to the owner.
+- The image is `dev-workstation`, built from `mmalyska/containers` (`apps/dev-workstation`; its `mise.toml` lists every tool, apt only provides the OS). The image is pinned by digest in `home-ops`; a newer one arrives when the owner merges its Renovate PR.
 - Ubuntu, user `vscode` (uid 1000), no root and no sudo. The pod hostname looks like `ws-dev-workspace-<hash>` and changes when the pod is recreated.
 - Tools are managed with `mise` (`mise ls`). To add one for your user: `mise use -g <tool>` (persists on the home volume); to add it for everyone, add it to the image's `mise.toml`. Dotfiles are managed with `chezmoi` from `mmalyska/dotfiles`. There is no TTY for prompts: `chezmoi update` stops on a changed managed file, so apply specific files instead (`chezmoi diff <path>`, then `chezmoi apply <path>`).
 - Not installed on purpose (the image tests assert it): `sudo`, `gcc`, `cc`, `make`, `wget`, `nc`. `readelf` (binutils) is not installed either.
-- Never print or commit `CODER_*` tokens or other credentials from the environment.
+- Never print or commit credentials from the environment.
 
 ## Persistence
 
 Two separate volumes (Ceph RBD, ext4) survive pod restarts:
 
-- `/home/vscode` (about 5 GB): home directory, tool config, `~/.claude`, `~/.codex`, mise user installs, caches. It is small and was about 80 % full on 2026-11-24: run `df -h /home/vscode` before installing tools or downloading large files.
+- `/home/vscode` (about 15 GB): home directory, tool config, `~/.claude`, `~/.codex`, mise user installs. It is small: run `df -h /home/vscode` before installing tools or downloading large files.
 - `/workspaces` (about 30 GB): all git repositories.
 
 Everything else on the filesystem (apt packages, `/usr/local`, `/tmp`, `/cache`) is lost when the pod is recreated; add it to the image or the mise config instead.
@@ -50,19 +50,19 @@ Forks of upstream projects (siderolabs talos, pkgs and extensions, argoproj argo
 
 This workspace is **read-only by design** (`home-ops`, `docs/src/k8s/dev-workspace.md`). Check any permission instead of assuming: `kubectl auth can-i <verb> <resource> [--subresource=exec]`, `kubectl auth can-i --list`.
 
-- **Kubernetes:** `kubectl` uses the pod's service account `dev-workspace` (there is no kubeconfig and no current context). It can `get`, `list` and `watch` an explicit list of kinds (the ClusterRole `dev-workspace-reader`). It cannot read Secrets, `exec` into pods, or write anything: no cordon, drain, delete, patch or create. A read that is denied usually means the kind is not in the role. Adding it is a PR to `home-ops` (read the CRD's fields for inline credentials first; the method is in `docs/src/k8s/dev-workspace.md`, "CRD audit").
+- **Kubernetes:** `kubectl` uses the pod's service account `dev-workspace` (there is no kubeconfig and no current context). It can `get`, `list` and `watch` an explicit list of kinds (the ClusterRole `dev-workspace-reader`). It cannot read Secrets or write anything: no cordon, drain, delete, patch or create. `exec` works only in the namespaces listed under `execNamespaces` in `home-ops` (`cluster/apps/system/dev-workspace/values.yaml`), and each one needs the owner's consent. A read that is denied usually means the kind is not in the role. Adding it is a PR to `home-ops` (read the CRD's fields for inline credentials first; the method is in `docs/src/k8s/dev-workspace.md`, "CRD audit").
 - **Talos:** `talosctl` has the role `os:reader`. `talosctl -n <node-ip> version` works; the Read API (`talosctl read /proc/...`) and any change, including a reboot, are denied.
 - **In-cluster HTTP, reachable by service name:** Prometheus at `http://prometheus-stack-kube-prom-prometheus.monitoring.svc:9090`, Alertmanager at `http://prometheus-stack-kube-prom-alertmanager.monitoring.svc:9093`, Loki at `http://loki.monitoring.svc:3100`. No port-forward is needed. Loki keeps about 30 days, and a query over a longer range fails: split it. Creating or expiring an Alertmanager silence is a cluster change and needs the owner's consent.
 - **GitHub:** `gh` and `git` over HTTPS use `GITHUB_TOKEN`, a fine-grained token: repositories, PRs and workflow dispatch work; the Packages API does not (HTTP 403). Public ghcr.io images can be read without a token: `curl "https://ghcr.io/token?scope=repository:<owner>/<image>:pull"` gives a pull token for `/v2/<owner>/<image>/tags/list`.
 - **Argo CD:** the `argocd` CLI has a token in the environment; its permissions are in `docs/src/k8s/dev-workspace.md`. It can read every application, and it can sync and stop a running sync (`argocd app terminate-op`) on every application except the exclusions listed there: Argo CD and the rest of the `core` project, bootstrap, access control, the workspaces and storage operators (checked on 2026-11-27 with `argocd account can-i sync applications <project>/<app>`). Rollback, a sync to another revision, and deleting, creating or changing an application are refused. A sync or a `terminate-op` changes the cluster and needs the owner's consent for each action. Prune, `--replace` and `--force` delete or recreate live objects: the token allows them, but they are the owner's action.
-- **Always the owner's action, not this workspace's:** cordon, drain and reboot a node, `talosctl` changes, `exec` into a pod (for example the Ceph toolbox), Alertmanager silences, Argo CD syncs of the excluded applications and any sync with `--prune`, `--replace` or `--force`, deleting anything outside a git branch (ghcr packages, PVCs, secrets), `coder update`. Prepare the command and the checks, ask, then watch the result read-only.
+- **Always the owner's action, not this workspace's:** cordon, drain and reboot a node, `talosctl` changes, `exec` into a pod outside `execNamespaces` (for example the Ceph toolbox), Alertmanager silences, Argo CD syncs of the excluded applications and any sync with `--prune`, `--replace` or `--force`, deleting anything outside a git branch (ghcr packages, PVCs, secrets), restarting this workspace. Prepare the command and the checks, ask, then watch the result read-only.
 
 ## Secrets and credentials
 
 - `BWS_ACCESS_TOKEN` and `BWS_PROJECT_ID` come from the pod. The Bitwarden Secrets Manager project holds `GITHUB_TOKEN`, `TERRAFORM_TOKEN`, `ARGOCD_SERVER`, `ARGOCD_AUTH_TOKEN` and `SSH_SIGNING_KEY`.
-- At pod start the Coder template exports every project secret except `SSH_SIGNING_KEY` as an environment variable to all processes, so they are already set in every shell, Claude and Codex session. They are read once: after rotating one in BWS the workspace must be restarted. Check with `[ -n "$GITHUB_TOKEN" ]`; if one is missing, read it from BWS with `bws secret list "$BWS_PROJECT_ID"`. Never print values.
+- At pod start the startup script exports every project secret except `SSH_SIGNING_KEY` as an environment variable to all processes, so they are already set in every shell, Claude and Codex session. The access token of this workspace reads that one project only. They are read once: after rotating one in BWS the workspace must be restarted. Check with `[ -n "$GITHUB_TOKEN" ]`; if one is missing, read it from BWS with `bws secret list "$BWS_PROJECT_ID"`. Never print values.
 - `gh` uses `GITHUB_TOKEN` directly. `git` over HTTPS uses `gh auth git-credential` (set in `~/.gitconfig` by dotfiles). If a push hangs, the helper is missing: `chezmoi apply ~/.gitconfig`.
-- Commits are SSH-signed with the key held in the in-pod ssh-agent (`SSH_AUTH_SOCK`); the private key is never in the environment or on disk.
+- Commits are SSH-signed with the key held in the in-pod ssh-agent (`SSH_AUTH_SOCK`); the private key is never in the environment or on disk. GitHub must show a pushed commit as Verified (`docs/remote-workspace.md` in dotfiles, "Signing key").
 - Never print, log or commit secret values. This file is public: it never holds a hostname, a token or a private repository name.
 
 ## Working conventions

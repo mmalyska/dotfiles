@@ -1,5 +1,5 @@
-# Static data for a remote workspace (a Coder workspace on Kubernetes). Used only when the config sets
-# is_remote_workspace (CODER=true or REMOTE_WORKSPACE set at `chezmoi init`); every other host ignores it.
+# Static data for a remote workspace (a pod on Kubernetes). Used only when the config sets
+# is_remote_workspace (REMOTE_WORKSPACE or CODER=true set at `chezmoi init`); every other host ignores it.
 # See docs/remote-workspace.md. Public data only: no tokens, no private keys, no hostnames.
 remote_workspace:
   # Public half of the workspace's dedicated SSH signing key (the private half lives in the workspace's BWS project
