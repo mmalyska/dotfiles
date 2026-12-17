@@ -15,11 +15,11 @@ workspace_inventory:
       notes: "Image changes need a PR here; a running workspace gets a new image when the owner merges its Renovate PR in home-ops, which restarts it."
     claude-plugins:
       purpose: "Personal plugin marketplace for Claude Code and Codex: agents, commands, rules and skills. The git-workflows plugin supplies the worktree guard hook."
-      instructions: "No AGENTS.md or CLAUDE.md: see README.md. Hook tests: plugins/git-workflows/hooks/test-guard.sh; Python tests: tests/."
+      instructions: "AGENTS.md (it points to README.md and docs/codex.md). Hook tests: plugins/git-workflows/hooks/test-guard.sh; Python tests: tests/."
       notes: "A plugin change reaches this workspace only after the plugin is updated to its new version."
     dotfiles:
       purpose: "chezmoi-managed dotfiles, including the global agent files (~/AGENTS.md, ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md) and this file."
-      instructions: "No AGENTS.md or CLAUDE.md: see docs/remote-workspace.md. Tests: bash tests/ai/run.sh."
+      instructions: "AGENTS.md (it points to README.md and docs/remote-workspace.md). Tests: bash tests/ai/run.sh."
       notes: "This repository is public: never put a secret, a private hostname or a private repository name in it."
     talos-jetson-orin:
       purpose: "Talos Linux on NVIDIA Jetson Orin with CUDA: builds the custom installer that nv1 (the GPU node) runs. origin is our fork; upstream is schwankner/talos-jetson-orin."
