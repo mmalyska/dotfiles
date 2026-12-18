@@ -1,12 +1,18 @@
+{{- $remote := and (hasKey . "is_remote_workspace") .is_remote_workspace -}}
 [filter "lfs"]
 	process = git-lfs filter-process
 	required = true
 	clean = git-lfs clean -- %f
 	smudge = git-lfs smudge -- %f
 [user]
+	{{- if $remote }}
+	name = "{{ .remote_workspace.git_name }}"
+	email = "{{ .remote_workspace.git_email }}"
+	{{- else }}
 	name = "{{ .user }}"
 	email = "{{ .email }}"
-	{{- if and (hasKey . "is_remote_workspace") .is_remote_workspace .remote_workspace.signing_key }}
+	{{- end }}
+	{{- if and $remote .remote_workspace.signing_key }}
 	signingkey = {{ .remote_workspace.signing_key }}
 	{{- else }}
 	signingkey = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHhoXNF9/VXWVZiH92yUIXTYOLNe1zaKiD/Yuyh3vgIn
@@ -26,7 +32,7 @@
 	{{- end }}
 [pull]
 	rebase = true
-{{- if and (hasKey . "is_remote_workspace") .is_remote_workspace }}
+{{- if $remote }}
 [credential "https://github.com"]
 	helper =
 	helper = !gh auth git-credential

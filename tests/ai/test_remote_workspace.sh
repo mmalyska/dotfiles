@@ -14,7 +14,7 @@ for f in legacy-devcontainer legacy-linux core-linux; do
     assert_eq "gitconfig unchanged with the flag unset ($f)" "$out" "$(cat "$GOLDEN/gitconfig.$f")"
 done
 
-# 2. flag set: the workspace key replaces the owner's key; no key set keeps the owner's key; never both
+# 2. flag set: check Rosie's identity, the workspace key and the empty-key fallback
 out=$(render remote-workspace-linux home/dot_gitconfig.tmpl) || _fail "render gitconfig, flag set"
 assert_contains "workspace signing key used" "$out" "signingkey = ssh-ed25519 AAAATESTKEY"
 assert_not_contains "owner's key absent when the workspace key is set" "$out" "$DEFAULT_KEY"
@@ -24,6 +24,7 @@ assert_contains "empty workspace key: the default key stays" "$out" "signingkey 
 # the key committed in the data file is used when nothing overrides it
 DATA_KEY=$(sed -n 's/^  signing_key: "\(.*\)"$/\1/p' "$DATA")
 out=$(render remote-workspace-nokey-linux home/dot_gitconfig.tmpl) || _fail "render gitconfig, flag set, data-file key"
+assert_eq "workspace identity and config match the golden file" "$out" "$(cat "$GOLDEN/gitconfig.remote-workspace-linux")"
 if [ -n "$DATA_KEY" ]; then
     assert_contains "data-file workspace key used" "$out" "signingkey = $DATA_KEY"
     assert_not_contains "owner's key absent with the data-file key" "$out" "$DEFAULT_KEY"

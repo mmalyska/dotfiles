@@ -1,0 +1,21 @@
+[filter "lfs"]
+	process = git-lfs filter-process
+	required = true
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
+[user]
+	name = "agent-rosie"
+	email = "353268997+agent-rosie@users.noreply.github.com"
+	signingkey = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC9GK3UtxcVnjiIG3D+E8JX+L/cx1WpjjZXkiOIz8BJx
+[core]
+	editor = \"code\" --wait
+[gpg]
+	format = ssh
+[commit]
+	gpgsign = true
+[gpg "ssh"]
+[pull]
+	rebase = true
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
