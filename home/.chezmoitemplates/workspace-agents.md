@@ -59,10 +59,10 @@ This workspace is **read-only by design** (`home-ops`, `docs/src/k8s/dev-workspa
 
 ## Secrets and credentials
 
-- `BWS_ACCESS_TOKEN` and `BWS_PROJECT_ID` come from the pod. The Bitwarden Secrets Manager project holds `GITHUB_TOKEN`, `TERRAFORM_TOKEN`, `ARGOCD_SERVER`, `ARGOCD_AUTH_TOKEN` and `SSH_SIGNING_KEY`.
-- At pod start the startup script exports every project secret except `SSH_SIGNING_KEY` as an environment variable to all processes, so they are already set in every shell, Claude and Codex session. The access token of this workspace reads that one project only. They are read once: after rotating one in BWS the workspace must be restarted. Check with `[ -n "$GITHUB_TOKEN" ]`; if one is missing, read it from BWS with `bws secret list "$BWS_PROJECT_ID"`. Never print values.
+- `BWS_ACCESS_TOKEN` and `BWS_PROJECT_ID` come from the pod. The Bitwarden Secrets Manager project holds `TERRAFORM_TOKEN`, `ARGOCD_SERVER` and `ARGOCD_AUTH_TOKEN`. `GITHUB_TOKEN` and the signing key are not in it: they belong to `agent-rosie`, are shared with the other pods of that account, and come from Kubernetes Secrets that `home-ops` defines (`cluster/apps/system/dev-workspace`).
+- At pod start the startup script exports every project secret as an environment variable to all processes, so they are already set in every shell, Claude and Codex session. The access token of this workspace reads that one project only. They are read once: after rotating one the workspace must be restarted. Check with `[ -n "$TERRAFORM_TOKEN" ]`; if one is missing, read it from BWS with `bws secret list "$BWS_PROJECT_ID"`. A missing `GITHUB_TOKEN` is not in BWS: check the ExternalSecret `dev-workspace-env` (`kubectl -n dev-workspace get externalsecrets`). Never print values.
 - `gh` uses `GITHUB_TOKEN` directly. `git` over HTTPS uses `gh auth git-credential` (set in `~/.gitconfig` by dotfiles). If a push hangs, the helper is missing: `chezmoi apply ~/.gitconfig`.
-- Commits use the `agent-rosie` identity and are SSH-signed with the workspace key registered on the `agent-rosie` GitHub account. The in-pod ssh-agent (`SSH_AUTH_SOCK`) holds the private key. GitHub must show a pushed commit as Verified (`docs/remote-workspace.md` in dotfiles, "Signing key").
+- Commits use the `agent-rosie` identity and are SSH-signed with the signing key registered on the `agent-rosie` GitHub account. The in-pod ssh-agent (`SSH_AUTH_SOCK`) holds the private key. GitHub must show a pushed commit as Verified (`docs/remote-workspace.md` in dotfiles, "Signing key").
 - Never print, log or commit secret values. This file is public: it never holds a hostname, a token or a private repository name.
 
 ## Working conventions
