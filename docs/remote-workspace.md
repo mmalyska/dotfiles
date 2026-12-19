@@ -17,8 +17,9 @@ chezmoi init --apply --promptDefaults mmalyska/dotfiles
 
 `--promptDefaults` answers every prompt with its default, so nothing waits for input: a new host gets the `core` AI profile with
 Claude and Codex plugins and the git identity for that host. To answer differently without a TTY, pass flags keyed by the
-prompt text, for example `--promptString "Email address for git=you@example.org"` and `--promptChoice "AI profile=minimal"`.
-`tests/ai/lib.sh` lists the prompt texts. A host that already has a chezmoi config is not asked again.
+prompt text, for example `--promptChoice "AI profile=minimal"`. The answers for the git name and email have no effect in a
+remote workspace: its identity comes from `home/.chezmoidata/remote-workspace.yaml`. `tests/ai/lib.sh` lists the prompt
+texts. A host that already has a chezmoi config is not asked again.
 
 ## What the flag changes
 
