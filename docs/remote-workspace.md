@@ -16,14 +16,16 @@ chezmoi init --apply --promptDefaults mmalyska/dotfiles
 ```
 
 `--promptDefaults` answers every prompt with its default, so nothing waits for input: a new host gets the `core` AI profile with
-Claude and Codex plugins and the default git identity. To answer differently without a TTY, pass the answers as flags, keyed by the
-prompt text, for example `--promptString "Email address for git=you@example.org"` and `--promptChoice "AI profile=minimal"`.
-`tests/ai/lib.sh` lists the prompt texts. A host that already has a chezmoi config is not asked again.
+Claude and Codex plugins and the git identity for that host. To answer differently without a TTY, pass flags keyed by the
+prompt text, for example `--promptChoice "AI profile=minimal"`. The answers for the git name and email have no effect in a
+remote workspace: its identity comes from `home/.chezmoidata/remote-workspace.yaml`. `tests/ai/lib.sh` lists the prompt
+texts. A host that already has a chezmoi config is not asked again.
 
 ## What the flag changes
 
 | Where | With the flag unset | With the flag set |
 | ----- | ------------------- | ----------------- |
+| `home/dot_gitconfig.tmpl`, `user.name` and `user.email` | the configured owner identity | `agent-rosie` and `353268997+agent-rosie@users.noreply.github.com` |
 | `home/dot_gitconfig.tmpl`, `user.signingkey` | the owner's own public key | `remote_workspace.signing_key` from `home/.chezmoidata/remote-workspace.yaml`, when it is not empty; otherwise unchanged |
 | `home/dot_gitconfig.tmpl`, `[credential "https://github.com"]` | not set | `gh auth git-credential` is the helper, so `git push` over HTTPS uses `GITHUB_TOKEN` from the environment (the startup script exports it from BWS). Nothing is written to disk; the empty `helper =` line first drops any inherited helper |
 | `home/.chezmoiscripts/workspace/run_onchange_after_200-clone-repos.sh.tmpl` | renders to nothing, so chezmoi skips it | clones every repository in `remote_workspace.repositories` that is missing, to `/workspaces/<name>` |
@@ -37,10 +39,15 @@ is loaded into an in-pod `ssh-agent` by the startup script of the pod; this repo
 line, `ssh-ed25519 AAAA…`) in `remote_workspace.signing_key`. If it is emptied the owner's own key stays, which cannot sign inside
 the workspace, so commits fail loudly instead of being signed by the wrong key.
 
-The key must be registered as a *signing key* on the owner's GitHub account, and no other account or workspace may use it. Until
-2026-12-14 it was registered on another account, so GitHub marked every commit from the workspace as Unverified (`unknown_key`)
-while local checks passed. Check a pushed commit: `gh api repos/<owner>/<repo>/commits/<sha> -q .commit.verification.reason` must
-print `valid`.
+The rollout is coordinated with H01. The owner replaces the workspace's `GITHUB_TOKEN` in Bitwarden with a classic
+token from `agent-rosie` and moves the existing public key from the owner's GitHub account to `agent-rosie` as a
+*signing key*. The workspace keeps the same private key. After the restart, `gh api user -q .login` must print
+`agent-rosie` and `gh api repos/<owner>/<repo>/commits/<sha> -q .commit.verification.reason` must print `valid`
+for a pushed commit.
+
+On GitHub, the workspace can push branches and open PRs where Rosie has write access. It cannot bypass rulesets
+or change repository settings. Its PRs require approval from the owner or `rudi-the-brain`, subject to code-owner
+requirements.
 
 To replace it: register the new public key, merge it into the data file, put the new private key in the workspace's Bitwarden
 project (`SSH_SIGNING_KEY`), run `chezmoi apply ~/.gitconfig` in the workspace and restart it. Between the last steps git names a
@@ -83,8 +90,9 @@ repository, idempotent, replaces stale content and keeps the first hand-written 
 description fails the render).
 
 `tests/ai/test_remote_workspace.sh` (part of `tests/ai/run.sh`, no network, `git` and `gh` are stubs) checks that the gitconfig is
-byte-identical to `tests/ai/golden/gitconfig.*` with the flag unset, that the key and the clones appear with it set, that the script
-skips, clones and reports failures correctly, that no ignore pattern hides it, that peon-ping is skipped only in a workspace, and that `chezmoi init --promptDefaults` without a TTY follows the environment.
+byte-identical to the existing non-remote golden files with the flag unset. The remote golden file checks Rosie's identity
+and the signing key. The tests also cover repository cloning, failure reporting, ignore rules, skipping peon-ping only in
+a workspace, and how `chezmoi init --promptDefaults` sets the flag without a TTY.
 
 ## peon-ping is skipped in a workspace
 
