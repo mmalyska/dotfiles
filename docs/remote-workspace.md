@@ -27,31 +27,30 @@ texts. A host that already has a chezmoi config is not asked again.
 | ----- | ------------------- | ----------------- |
 | `home/dot_gitconfig.tmpl`, `user.name` and `user.email` | the configured owner identity | `agent-rosie` and `353268997+agent-rosie@users.noreply.github.com` |
 | `home/dot_gitconfig.tmpl`, `user.signingkey` | the owner's own public key | `remote_workspace.signing_key` from `home/.chezmoidata/remote-workspace.yaml`, when it is not empty; otherwise unchanged |
-| `home/dot_gitconfig.tmpl`, `[credential "https://github.com"]` | not set | `gh auth git-credential` is the helper, so `git push` over HTTPS uses `GITHUB_TOKEN` from the environment (the startup script exports it from BWS). Nothing is written to disk; the empty `helper =` line first drops any inherited helper |
+| `home/dot_gitconfig.tmpl`, `[credential "https://github.com"]` | not set | `gh auth git-credential` is the helper, so `git push` over HTTPS uses `GITHUB_TOKEN` from the environment (home-ops sets it from a Kubernetes Secret). Nothing is written to disk; the empty `helper =` line first drops any inherited helper |
 | `home/.chezmoiscripts/workspace/run_onchange_after_200-clone-repos.sh.tmpl` | renders to nothing, so chezmoi skips it | clones every repository in `remote_workspace.repositories` that is missing, to `/workspaces/<name>` |
 | `home/.chezmoiscripts/workspace/run_onchange_after_210-workspace-agents-md.sh.tmpl` | renders to nothing, so chezmoi skips it | writes `/workspaces/AGENTS.md` from `home/.chezmoitemplates/workspace-agents.md` and `home/.chezmoidata/workspace-inventory.yaml` (see "Workspace AGENTS.md") |
 | `home/AGENTS.md` (`~/AGENTS.md`) | not managed | the one real copy of the global agent instructions for any directory: all work goes in `/workspaces`, read `/workspaces/AGENTS.md` first |
 | `home/dot_codex/symlink_AGENTS.md.tmpl` (`~/.codex/AGENTS.md`) | not managed | a symlink to `~/AGENTS.md`: Codex reads its global file in every session and does not support `@` imports, but follows symlinks |
 | `home/dot_claude/CLAUDE.md.tmpl` (`~/.claude/CLAUDE.md`) | not managed | one line importing `~/AGENTS.md`, so Claude Code gets the same text in any directory (its always-loaded user file is `CLAUDE.md`) |
 
-**Signing key.** The workspace has its own dedicated SSH signing key (public half already in the data file). Its private half is in the workspace's Bitwarden project and
-is loaded into an in-pod `ssh-agent` by the startup script of the pod; this repository holds only the public half. Put the public key (one
+**Signing key.** The workspace signs with `agent-rosie`'s SSH signing key (public half already in the data file), which it shares with the
+other pods of that account. home-ops delivers the private half from Bitwarden as a Kubernetes Secret, and it is loaded into an in-pod `ssh-agent` by the startup script of the pod; this repository holds only the public half. Put the public key (one
 line, `ssh-ed25519 AAAA…`) in `remote_workspace.signing_key`. If it is emptied the owner's own key stays, which cannot sign inside
 the workspace, so commits fail loudly instead of being signed by the wrong key.
 
-The rollout is coordinated with H01. The owner replaces the workspace's `GITHUB_TOKEN` in Bitwarden with a classic
-token from `agent-rosie` and moves the existing public key from the owner's GitHub account to `agent-rosie` as a
-*signing key*. The workspace keeps the same private key. After the restart, `gh api user -q .login` must print
-`agent-rosie` and `gh api repos/<owner>/<repo>/commits/<sha> -q .commit.verification.reason` must print `valid`
+`GITHUB_TOKEN` is `agent-rosie`'s classic token and comes the same way (`cluster/apps/system/dev-workspace` in home-ops). The
+workspace's own Bitwarden project must not hold a `GITHUB_TOKEN`, because the startup script would export it over this one.
+To check both: `gh api user -q .login` must print `agent-rosie` and `gh api repos/<owner>/<repo>/commits/<sha> -q .commit.verification.reason` must print `valid`
 for a pushed commit.
 
 On GitHub, the workspace can push branches and open PRs where Rosie has write access. It cannot bypass rulesets
 or change repository settings. Its PRs require approval from the owner or `rudi-the-brain`, subject to code-owner
 requirements.
 
-To replace it: register the new public key, merge it into the data file, put the new private key in the workspace's Bitwarden
-project (`SSH_SIGNING_KEY`), run `chezmoi apply ~/.gitconfig` in the workspace and restart it. Between the last steps git names a
-key that the agent does not hold, so signed commits fail until the restart.
+To replace the key: register the new public key on `agent-rosie`, merge it into the data file, replace the value of
+`HERMES_WORKER_SIGNING_KEY` in Bitwarden, restart every pod that uses it, then run `chezmoi apply ~/.gitconfig` in the workspace.
+Between the last steps git names a key that the agent does not hold, so signed commits fail until then.
 
 **Repositories.** The list is public data (`owner/name`). The script uses `gh repo clone` (it authenticates with `GITHUB_TOKEN` for
 private repositories) and falls back to `git clone` over HTTPS. A directory that already exists is never touched, and a failed

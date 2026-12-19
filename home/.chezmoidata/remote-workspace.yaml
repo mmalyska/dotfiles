@@ -4,11 +4,11 @@
 remote_workspace:
   git_name: agent-rosie
   git_email: 353268997+agent-rosie@users.noreply.github.com
-  # Public half of the workspace's dedicated SSH signing key (the private half lives in the workspace's BWS project
-  # and is loaded into an in-pod ssh-agent). It must be registered as a signing key on the agent-rosie GitHub account and be used
-  # nowhere else: GitHub shows commits as Unverified otherwise. If this is emptied, user.signingkey keeps the value from
+  # Public half of agent-rosie's SSH signing key, which the pods that act as agent-rosie share (home-ops delivers the
+  # private half, which is loaded into an in-pod ssh-agent). It must be registered as a signing key on the agent-rosie GitHub
+  # account: GitHub shows commits as Unverified otherwise. If this is emptied, user.signingkey keeps the value from
   # dot_gitconfig.tmpl, which is the owner's own key and cannot sign inside the workspace.
-  signing_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC9GK3UtxcVnjiIG3D+E8JX+L/cx1WpjjZXkiOIz8BJx"
+  signing_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICssZkG/1gq5fCOudUfaLIzrGB+vVkn7r6wsQUGo5C8M"
   # Where repositories are cloned: /workspaces/<name>, the same layout as a local devcontainer.
   root: /workspaces
   # GitHub repositories (owner/name) cloned when missing. Existing directories are never touched.
