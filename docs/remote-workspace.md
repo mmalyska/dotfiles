@@ -76,6 +76,17 @@ the permissions the workspace really has) and agents guessed. It is now generate
 To change the file, change the template or the data and open a PR; do not edit `/workspaces/AGENTS.md`. To describe a new
 repository, add it to `remote_workspace.repositories` and give it an entry under `workspace_inventory.cloned`.
 
+## Two ways in: SSH and Paseo
+
+Since 2026-12-21 the pod has a second container, `paseo`, that runs the Paseo daemon for the owner's chats with Claude Code and Codex (`mmalyska/home-ops`,
+`docs/src/k8s/remote-dev-workspace.md`, "Paseo"; plan `docs/plans/interactive-paseo` in `mmalyska/agent-platform`). It runs as the same user on the same volumes,
+so everything this repository installs applies to both ways in: `~/AGENTS.md`, `~/.claude`, `~/.codex`, the git identity and the generated
+`/workspaces/AGENTS.md`. Nothing here is rendered differently for Paseo, and the container does not run `chezmoi`; apply changes from an SSH session or
+from a chat, as before.
+
+`/workspaces/AGENTS.md` tells agents what differs between the two: how to recognize a Paseo chat (`PASEO_AGENT_ID`), that only the pod starts the daemon,
+what a restart does to each kind of session, and how Paseo's own worktrees (`/workspaces/.paseo-worktrees`) fit the worktree rule.
+
 ## No `.devcontainer` flow
 
 A remote workspace serves several repositories and does not run a repository's `.devcontainer` lifecycle scripts. The clone
